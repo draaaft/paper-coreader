@@ -1,0 +1,12 @@
+# agent
+.dsh/
+.opencode/
+AGENTS.md
+
+#papers
+papers/
+artifacts/
+.pytest_cache/
+__pycache__/
+*.pyc
+.venv/

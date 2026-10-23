@@ -1,0 +1,7 @@
+pdfplumber>=0.11
+pypdfium2>=4
+pypdf>=5
+Pillow>=10
+
+[test]
+pytest>=8

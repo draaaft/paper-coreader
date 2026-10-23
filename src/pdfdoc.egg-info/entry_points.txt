@@ -1,0 +1,2 @@
+[console_scripts]
+pdfdoc = pdfdoc.cli:main
