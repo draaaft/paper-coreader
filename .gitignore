@@ -1,6 +1,16 @@
 # agent
 .dsh/
-.opencode/
+.opencode/*
+!.opencode/skills/
+.opencode/skills/*
+!.opencode/skills/paper-reading-alpha/
+!.opencode/skills/paper-reading-alpha/SKILL.md
+!.opencode/skills/paper-reading-alpha/references/
+!.opencode/skills/paper-reading-alpha/references/output-contract.md
+!.opencode/skills/paper-reading-alpha/scripts/
+!.opencode/skills/paper-reading-alpha/scripts/validate_notes.py
+!.opencode/skills/pdf-processing-alpha/
+!.opencode/skills/pdf-processing-alpha/SKILL.md
 AGENTS.md
 
 #papers
@@ -10,3 +20,6 @@ artifacts/
 __pycache__/
 *.pyc
 .venv/
+
+#notes
+notes/
