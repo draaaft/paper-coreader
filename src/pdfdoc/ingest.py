@@ -5,6 +5,7 @@ import shutil
 import uuid
 import os
 from time import strftime
+import re
 import pdfplumber
 from pypdf import PdfReader
 from .params import Params
@@ -49,7 +50,7 @@ def ingest(pdf_path: Path, out_root: Path, force: bool = False, debug: bool = Fa
         units = build_units(ordered, params.confidence_low)
         outline = make_outline(paper_id, units)
         figure_records, _ = extract_figures(pdf_path, objects, ordered, staging / "figures", params.crop_dpi, params.figure_pad_pt)
-        _link_captions(figure_records, units)
+        _link_captions(figure_records, units, params)
         import json
         (staging / "figures" / "figures.jsonl").write_text("".join(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n" for record in figure_records), encoding="utf-8", newline="\n")
         garble_chars = sum(sum(1 for span in page for char in span.text if char in "\ufffd\ufffe" or "\ue000" <= char <= "\uf8ff") for page in pages)
@@ -77,18 +78,55 @@ def _pdf_version(path: Path) -> str | None:
     return header[5:8].decode("ascii", errors="ignore") if header.startswith(b"%PDF-") else None
 
 
-def _link_captions(records: list[dict], units) -> None:
-    import re
-    captions = [unit for unit in units if unit.kind == "caption" and re.match(r"^(Fig(ure)?|Scheme|Table)\s*\.?\s*(\d+|[IVX]+)\b", unit.text_normalized or "", re.IGNORECASE)]
-    for record in records:
+def _link_captions(records: list[dict], units, params) -> None:
+    """Link captions to the nearest compatible figure on the same page.
+
+    Figure extraction order is an object order, not the paper's figure-number
+    order. Pairing must therefore use page geometry rather than comparing the
+    generated ``fig-NN`` sequence with the number printed in a caption.
+    """
+    caption_pattern = re.compile(
+        r"^(Fig(?:ure)?|Scheme)\s*\.?\s*(\d+|[IVX]+)\b",
+        re.IGNORECASE,
+    )
+    captions = []
+    for unit in units:
+        match = caption_pattern.match(unit.text_normalized or "")
+        if match and unit.bbox_list:
+            captions.append((unit, match.group(1), match.group(2)))
+
+    pairs = []
+    for record_index, record in enumerate(records):
         page = int(record["page_id"].split("-")[-1])
-        label_number = re.search(r"(\d+)", record["label"])
-        for caption in captions:
-            if caption.page_range[0] != page or not label_number or label_number.group(1) not in (caption.text_normalized or ""):
+        figure_box = record["bbox"]
+        for caption_index, (caption, label_kind, label_number) in enumerate(captions):
+            if caption.page_range[0] != page:
                 continue
             caption_box = caption.bbox_list[0]["bbox"]
-            figure_box = record["bbox"]
-            vertical_gap = min(abs(caption_box[1] - figure_box[3]), abs(figure_box[1] - caption_box[3]))
-            if vertical_gap < 0.15 * 792:
-                record["caption_unit_id"] = caption.unit_id
-                break
+            overlap = max(0.0, min(figure_box[2], caption_box[2]) - max(figure_box[0], caption_box[0]))
+            figure_width = max(1.0, figure_box[2] - figure_box[0])
+            caption_width = max(1.0, caption_box[2] - caption_box[0])
+            horizontal_overlap = overlap / min(figure_width, caption_width)
+            if horizontal_overlap < params.caption_horizontal_overlap_min:
+                continue
+            if caption_box[1] >= figure_box[3]:
+                vertical_gap = caption_box[1] - figure_box[3]
+            elif figure_box[1] >= caption_box[3]:
+                vertical_gap = figure_box[1] - caption_box[3]
+            else:
+                vertical_gap = 0.0
+            if vertical_gap > params.caption_vertical_max_ratio * 792:
+                continue
+            pairs.append((vertical_gap, -horizontal_overlap, record_index, caption_index, label_kind, label_number))
+
+    used_records = set()
+    used_captions = set()
+    for _, _, record_index, caption_index, label_kind, label_number in sorted(pairs):
+        if record_index in used_records or caption_index in used_captions:
+            continue
+        record = records[record_index]
+        caption = captions[caption_index][0]
+        record["caption_unit_id"] = caption.unit_id
+        record["label"] = f"{label_kind.title()} {label_number}"
+        used_records.add(record_index)
+        used_captions.add(caption_index)
