@@ -1,12 +1,12 @@
 # 论文阅读 Skill Alpha：设计与接口
 
-> - 来源：[`docs/1-paper-reading-agent-design.md`](1-paper-reading-agent-design.md)、[`docs/2-raw-pdf-processing-layer-design.md`](2-raw-pdf-processing-layer-design.md)、当前 `src/pdfdoc/` 实现与 `artifacts/` 实测产物
-> - 时间：2026-10-23
+> - 来源：[`docs/1-paper-reading-agent-design.md`](1-paper-reading-agent-design.md)、[`docs/2-raw-pdf-processing-layer-design.md`](2-raw-pdf-processing-layer-design.md)、[`docs/4-raw-html-processing-layer-design.md`](4-raw-html-processing-layer-design.md)、当前 `src/pdfdoc/` 与 `src/htmldoc/` 实现及实测产物
+> - 时间：2026-10-25
 > - 性质：接口设计
-> - 关联：[`src/pdfdoc/`](../src/pdfdoc/)、[`docs/2-raw-pdf-processing-layer-design.md`](2-raw-pdf-processing-layer-design.md)
-> - 时效：适用于 `pdf-artifact.v1` 与当前仓库的 alpha 阶段；PDF 解析协议或宿主 agent 能力变化后需重新核对
+> - 关联：[`src/pdfdoc/`](../src/pdfdoc/)、[`src/htmldoc/`](../src/htmldoc/)、[`docs/2-raw-pdf-processing-layer-design.md`](2-raw-pdf-processing-layer-design.md)、[`docs/4-raw-html-processing-layer-design.md`](4-raw-html-processing-layer-design.md)
+> - 时效：PDF 适用于 `pdf-artifact.v1`，HTML 适用于 `html-artifact.v1` 与当前 alpha 阶段；任一 artifact 协议或宿主 agent 能力变化后需重新核对
 
-本 Skill 的 alpha 版本可以现在开始实现，但只承诺“受证据约束的论文粗读”，不承诺自动得到可靠的完整论文理解。它读取 `pdfdoc` 产物，检查质量状态，按单元提供原文上下文，生成带 `unit_id`、页码和引文的阅读笔记，并在证据不足时主动降级或拒绝结论。
+本 Skill 的 alpha 版本可以现在开始实现，但只承诺“受证据约束的论文粗读”，不承诺自动得到可靠的完整论文理解。它读取 `pdfdoc` 或 `htmldoc` 产物，检查质量状态，按单元提供原文上下文，生成带 `unit_id`、页码或 DOM anchor 和引文的阅读笔记，并在证据不足时主动降级或拒绝结论。HTML artifact 使用 `page_range: null`、`coord_system: dom_anchor` 和 `anchor.dom_path`，不得伪造页码或 bbox。
 
 ## 一、范围与成功标准
 
@@ -18,13 +18,13 @@
 | --- | --- | --- |
 | 安全读取 | 先检查 `manifest.json` 与 `quality.json`，再读取正文 | `quarantine` 产物不读取正文 |
 | 粗读 | 输出内容结构、章节级要点和待细读位置 | 每条核心断言带证据记录 |
-| 可核查 | 记录 `unit_id`、页码和原文引句 | `evidence.jsonl` 可被 `pdfdoc verify` 检查 |
+| 可核查 | PDF 记录 `unit_id`、页码和原文引句；HTML 记录 `unit_id`、`dom_path` 和原文引句 | `evidence.jsonl` 可由对应的 `pdfdoc verify` 或 `htmldoc verify` 检查 |
 | 保守降级 | 原样保留 `degradation_notice`，降低不确定内容的断言强度 | `reading.md` 前 200 字符包含该声明 |
 | 图表辅助 | 提供已存在的图表资产和读取提示 | 不把未绑定图表当作确定证据 |
 
 ### 1.2 非目标
 
-Alpha 不负责 OCR、PDF 修复、图表重绘、表格结构化、公式转 LaTeX、自动建立长期知识库或跨论文知识推理。语义判断属于 Skill 的上层工作，但任何语义结论都必须回指 PDF artifact 中的证据。
+Alpha 不负责 OCR、PDF 修复、HTML 浏览器渲染、图表重绘、表格结构化、公式转 LaTeX、自动建立长期知识库或跨论文知识推理。语义判断属于 Skill 的上层工作，但任何语义结论都必须回指对应 PDF 或 HTML artifact 中的证据。HTML 证据应优先使用 `anchor.dom_path`、`anchor.node_id`、`text_sha256` 和资源记录。
 
 ### 1.3 当前状态判定
 
@@ -83,6 +83,8 @@ notes/<paper_id>/<run_id>/
 该目录结构沿用 [`docs/2-raw-pdf-processing-layer-design.md`](2-raw-pdf-processing-layer-design.md) 第 11.4 节。Skill 只写 `notes/`，不修改 `papers/` 或 `artifacts/<paper_id>/`。
 
 ### 2.4 evidence 记录
+
+对于 HTML artifact，evidence 中的 `page` 必须为 `null` 或省略，并追加 `dom_path`；不得把 DOM 路径写入 PDF 页码字段。
 
 ```json
 {

@@ -1,12 +1,12 @@
 # 原始 HTML 处理层：实现提示词
 
-> - 来源：[`docs/1-paper-reading-agent-design.md`](1-paper-reading-agent-design.md)、[`docs/2-raw-pdf-processing-layer-design.md`](2-raw-pdf-processing-layer-design.md)、[`docs/3-paper-reading-skill-alpha-design.md`](3-paper-reading-skill-alpha-design.md)、当前 `src/pdfdoc/` artifact 读取约定
+> - 来源：[`docs/1-paper-reading-agent-design.md`](1-paper-reading-agent-design.md)、[`docs/2-raw-pdf-processing-layer-design.md`](2-raw-pdf-processing-layer-design.md)、[`docs/3-paper-reading-skill-alpha-design.md`](3-paper-reading-skill-alpha-design.md)、当前 `src/htmldoc/` 实现与真实 HTML 样本实测
 > - 时间：2026-10-25
-> - 性质：接口设计 + 编码任务书
-> - 关联：[`docs/1-paper-reading-agent-design.md`](1-paper-reading-agent-design.md)、[`docs/2-raw-pdf-processing-layer-design.md`](2-raw-pdf-processing-layer-design.md)、[`src/pdfdoc/README.md`](../src/pdfdoc/README.md)
-> - 时效：适用于计划中的 `html-pipeline-v1`；HTML artifact schema、下游读取协议或输入范围变化后必须同步更新
+> - 性质：接口设计 + 当前实现状态
+> - 关联：[`docs/1-paper-reading-agent-design.md`](1-paper-reading-agent-design.md)、[`docs/2-raw-pdf-processing-layer-design.md`](2-raw-pdf-processing-layer-design.md)、[`docs/3-paper-reading-skill-alpha-design.md`](3-paper-reading-skill-alpha-design.md)、[`src/htmldoc/README.md`](../src/htmldoc/README.md)、[`src/pdfdoc/README.md`](../src/pdfdoc/README.md)
+> - 时效：适用于当前工作区 `html-pipeline-v1`；代码接口、artifact schema、下游读取协议或输入范围变化后必须同步更新
 
-本文件是 HTML 处理模块编码 agent 的直接提示词。读完后实现，不要先另写一份方案。HTML 处理层只负责解析、清洗、结构化、切分、定位、资源归档和质量评估，不负责论文总结、语义推理、联网补全或调用模型。没有在本文件中定义的行为，采用“保守降级 + 写 warning”，不要静默猜测。
+本文件是 HTML 处理模块的接口设计和当前实现记录。当前已实现 `src/htmldoc/` 基础闭环和 `htmldoc` CLI，但仍有未完成的专项测试与复杂结构能力，文中已用“当前实现”“未完成”明确区分。HTML 处理层只负责解析、清洗、结构化、切分、定位、资源归档和质量评估，不负责论文总结、语义推理、联网补全或调用模型。没有在本文件中定义的行为，采用“保守降级 + 写 warning”，不要静默猜测。
 
 ## 0. 任务与完成定义
 
@@ -25,14 +25,14 @@ HTML 层不得：
 
 ### 0.2 完成定义
 
-- [ ] 提供 `htmldoc ingest <html>` CLI，能生成 `artifacts/<paper_id>/`。
-- [ ] 同一输入、同一配置、同一依赖版本重复运行时，除运行时间字段外，主产物字节一致。
+- [x] 提供 `htmldoc ingest <html>` CLI，能生成 `artifacts/<paper_id>/`。实测样本：`artifacts/p_59e49d466076/`。
+- [ ] 同一输入、同一配置、同一依赖版本重复运行时，除运行时间字段外，主产物字节一致。当前未完成独立双跑哈希测试，真实样本已完成单次端到端运行。
 - [ ] 每个正文单元都有可复核的 DOM 锚点和输入文件来源，不能只有一个无法验证的全局序号。
-- [ ] `paper.md` 可以由 `units.jsonl` 与 `units/<unit_id>.json` 完整重建。
-- [ ] 本地图片、SVG、公式和表格不会因为清洗正文而静默丢失。无法归档时必须写 warning。
-- [ ] `quality.json` 能区分可用、降级和隔离三种状态。
-- [ ] 对含有导航噪声、重复正文、无标题、远程资源和损坏 HTML 的 fixtures 有自动化测试。
-- [ ] HTML artifact 能被下游阅读 agent 按与 PDF 相同的基本顺序读取，并能明确识别 HTML 特有的定位方式。
+- [x] `paper.md` 可以由 `units/` 单元 JSON 重建。当前 `rebuild` 按 `units/*.json` 重建；尚未验证仅保留 `units.jsonl` 时的独立重建。
+- [x] 本地图片、SVG、公式和表格不会因为清洗正文而静默丢失。无法归档时写入 `quality.json` warning。当前真实样本有 15 个资源复制失败，状态为 `degraded`。
+- [x] `quality.json` 能区分 `ok`、`degraded` 和 `quarantine` 三种状态。
+- [ ] 对含有导航噪声、重复正文、无标题、远程资源和损坏 HTML 的 fixtures 有自动化测试。当前只有现有仓库的 4 个基础测试，尚未新增 HTML 专项 fixture 测试。
+- [x] HTML artifact 能按稳定顺序通过 `htmldoc.protocol.read_units` 和 `htmldoc read` 读取，并显示 `page: none` 与 `dom_path`。下游 Skill 的统一适配尚未完成。
 
 ### 0.3 成功标准的解释
 
@@ -84,7 +84,7 @@ HTML 论文的“证据”不是页面截图上的坐标，而是原始 HTML 中
 5. 将标签名、属性名和实体处理规则固定在配置中，不能每次运行自适应改变；
 6. 对 `<base>`、`<iframe>`、`<object>`、`<embed>`、`<script>` 和 `<style>` 做明确处理，不能把其内容当作正文段落。
 
-解析器具体选型由实现 agent 根据项目 Python 版本验证后确定，但必须满足：本地运行、许可证可接受、对不完整 HTML 有容错、输出树遍历稳定。不要引入浏览器内核或需要联网的阅读器服务。
+当前实现使用 Python 标准库 `html.parser.HTMLParser`，不新增第三方 HTML 解析依赖。它在本地运行、默认不执行脚本，能够处理基础的不完整 HTML；复杂 HTML 容错能力和外部实体隔离尚未通过专项 fixture 完整验证。不要引入浏览器内核或需要联网的阅读器服务。
 
 ### 2.3 论文正文根节点识别
 
@@ -105,6 +105,7 @@ HTML 论文的“证据”不是页面截图上的坐标，而是原始 HTML 中
 | --- | --- |
 | `pyproject.toml` | HTML 解析依赖和 `htmldoc` 入口；不得改变 `pdfdoc` 入口 |
 | `src/htmldoc/__init__.py` | 包版本 |
+| `src/htmldoc/README.md` | 当前实现、运行命令和已知限制 |
 | `src/htmldoc/params.py` | 所有默认阈值、排除标签、稳定排序参数 |
 | `src/htmldoc/schema.py` | HTML artifact 的 dataclass 与序列化唯一真源 |
 | `src/htmldoc/ingest.py` | 接收、指纹、解析、编排、staging 和原子提交 |
@@ -570,9 +571,10 @@ htmldoc verify "notes\<paper_id>\<run_id>"
 
 ## 十、待办
 
-- [ ] HTML 处理层编码 agent：按本文件实现 `src/htmldoc/`、CLI、schema、测试和最小 README。
-- [ ] HTML 处理层编码 agent：确定解析器依赖及许可证，并在 `pyproject.toml` 记录版本下限。
-- [ ] HTML 处理层编码 agent：用 fixtures 验证 DOM anchor、资源复制、远程资源拒绝和重建稳定性。
+- [x] HTML 处理层编码 agent：按本文件实现 `src/htmldoc/`、CLI、schema 和基础 artifact 管线。
+- [x] HTML 处理层编码 agent：确定解析器为 Python 标准库 `html.parser`，无需新增依赖。
+- [ ] HTML 处理层编码 agent：补充 fixtures，验证 DOM anchor、资源复制、远程资源拒绝和重建稳定性。
+- [x] HTML 处理层编码 agent：补充 `src/htmldoc/README.md`，记录当前 CLI 和 artifact 字段。
 - [ ] 项目维护者：确认下游阅读 agent 是否接受 `page_range: null` 与 `coord_system: dom_anchor`。
 - [ ] 项目维护者：决定 HTML 与 PDF 是否共用一个上层 artifact reader，还是由 `htmldoc.protocol` 提供兼容适配。
 - [ ] 项目维护者：提供至少一份真实论文 HTML 和资源目录作为人工验收样本。
@@ -583,5 +585,6 @@ htmldoc verify "notes\<paper_id>\<run_id>"
 - [`docs/1-paper-reading-agent-design.md`](1-paper-reading-agent-design.md)：论文阅读 agent 的目标、输入和输出原则。
 - [`docs/2-raw-pdf-processing-layer-design.md`](2-raw-pdf-processing-layer-design.md)：PDF artifact 的字段思想、读取协议和质量门禁，可作为兼容参考，不可直接复制 PDF 坐标假设。
 - [`docs/3-paper-reading-skill-alpha-design.md`](3-paper-reading-skill-alpha-design.md)：下游 agent 的证据、降级和图表使用规则。
+- [`src/htmldoc/README.md`](../src/htmldoc/README.md)：当前 HTML CLI、artifact 字段、实测结果和限制。
 - [`src/pdfdoc/README.md`](../src/pdfdoc/README.md)：当前 PDF CLI 和 artifact 实现，可参考命令风格和重建约定。
-- [`pyproject.toml`](../pyproject.toml)：当前 Python 包配置，新增 HTML 入口时需要同步更新。
+- [`pyproject.toml`](../pyproject.toml)：当前项目配置与 `pdfdoc`、`htmldoc` 入口。
