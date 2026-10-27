@@ -33,7 +33,11 @@ def build_units(root: Node) -> tuple[list[dict], list[str]]:
         flags = ["has_dom_anchor"]
         if node.tag == "math": flags.append("has_mathml")
         if node.tag == "table" and any(n.tag in {"img", "svg"} for n in descendants(node)): flags.append("table_image_or_mixed")
-        units.append({"schema_version": "html-unit.v1", "unit_id": f"p-{index:04d}", "kind": kind, "section_id": None, "section_path": [], "page_range": None, "bbox_list": None, "text_normalized": normalized or None, "text_original": original or None, "chars": len(normalized), "flags": flags, "confidence": 1.0, "provenance": {"kind": "html_text", "source_nodes": [anchor["node_id"]], "source_file": "source.html", "text_content_mode": "dom_text"}, "anchor": anchor, "prev": f"p-{index-1:04d}" if index > 1 else None, "next": None, "resource_ids": []})
+        unit = {"schema_version": "html-unit.v1", "unit_id": f"p-{index:04d}", "kind": kind, "section_id": None, "section_path": [], "page_range": None, "bbox_list": None, "text_normalized": normalized or None, "text_original": original or None, "chars": len(normalized), "flags": flags, "confidence": 1.0, "provenance": {"kind": "html_text", "source_nodes": [anchor["node_id"]], "source_file": "source.html", "text_content_mode": "dom_text"}, "anchor": anchor, "prev": f"p-{index-1:04d}" if index > 1 else None, "next": None, "resource_ids": []}
+        if kind == "figure":
+            unit["asset"] = None
+            unit["label"] = None
+        units.append(unit)
     for i, unit in enumerate(units[:-1]): unit["next"] = units[i + 1]["unit_id"]
     return units, []
 

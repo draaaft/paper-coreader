@@ -29,7 +29,7 @@ HTML 层不得：
 - [ ] 同一输入、同一配置、同一依赖版本重复运行时，除运行时间字段外，主产物字节一致。当前未完成独立双跑哈希测试，真实样本已完成单次端到端运行。
 - [ ] 每个正文单元都有可复核的 DOM 锚点和输入文件来源，不能只有一个无法验证的全局序号。
 - [x] `paper.md` 可以由 `units/` 单元 JSON 重建。当前 `rebuild` 按 `units/*.json` 重建；尚未验证仅保留 `units.jsonl` 时的独立重建。
-- [x] 本地图片、SVG、公式和表格不会因为清洗正文而静默丢失。无法归档时写入 `quality.json` warning。当前真实样本有 15 个资源复制失败，状态为 `degraded`。
+- [x] 本地图片、SVG、公式和表格不会因为清洗正文而静默丢失。无法归档时写入 `quality.json` warning。修复带空格相对路径后，真实样本的 15 个本地资源均复制成功，状态为 `ok`。
 - [x] `quality.json` 能区分 `ok`、`degraded` 和 `quarantine` 三种状态。
 - [ ] 对含有导航噪声、重复正文、无标题、远程资源和损坏 HTML 的 fixtures 有自动化测试。当前只有现有仓库的 4 个基础测试，尚未新增 HTML 专项 fixture 测试。
 - [x] HTML artifact 能按稳定顺序通过 `htmldoc.protocol.read_units` 和 `htmldoc read` 读取，并显示 `page: none` 与 `dom_path`。下游 Skill 的统一适配尚未完成。
@@ -573,7 +573,7 @@ htmldoc verify "notes\<paper_id>\<run_id>"
 
 - [x] HTML 处理层编码 agent：按本文件实现 `src/htmldoc/`、CLI、schema 和基础 artifact 管线。
 - [x] HTML 处理层编码 agent：确定解析器为 Python 标准库 `html.parser`，无需新增依赖。
-- [ ] HTML 处理层编码 agent：补充 fixtures，验证 DOM anchor、资源复制、远程资源拒绝和重建稳定性。
+- [ ] HTML 处理层编码 agent：补充 fixtures，验证 DOM anchor、资源复制、远程资源拒绝和重建稳定性。真实样本已实测带空格文件名的本地资源复制。
 - [x] HTML 处理层编码 agent：补充 `src/htmldoc/README.md`，记录当前 CLI 和 artifact 字段。
 - [ ] 项目维护者：确认下游阅读 agent 是否接受 `page_range: null` 与 `coord_system: dom_anchor`。
 - [ ] 项目维护者：决定 HTML 与 PDF 是否共用一个上层 artifact reader，还是由 `htmldoc.protocol` 提供兼容适配。

@@ -17,7 +17,7 @@ $env:PYTHONPATH="src"
 python -m htmldoc.cli ingest "papers\html\Dynamics of random recurrent neural networks_ colored noise and sublinear activations.html" --out artifacts --force
 ```
 
-实测产物：`artifacts/p_59e49d466076/`。`quality.json` 为 `degraded`，原因是该真实样本有 15 个资源复制失败，失败记录已保留。
+实测产物：`artifacts/p_59e49d466076/`。该真实样本的 15 个本地图片/SVG 资源均已复制成功，`quality.json` 为 `ok`，图单元包含对应的 `asset` 和 `resource_ids`。
 
 当前状态不是完整 HTML 论文兼容层。复杂表格展开、精细图注配对、重复正文判定、完整 source-anchor 反向校验和 HTML 专项 fixture 测试仍未完成。
 
@@ -114,7 +114,7 @@ HTML unit 固定使用：
 | 正文根 | 语义标签、文本密度规则评分 | 重复正文和特殊站点模板仍可能误选 |
 | 清洗 | 脚本、样式、导航、页眉页脚、广告等默认排除 | 去重目前仅保留风险统计，未实现完整重复副本判定 |
 | 单元 | 标题、段落、列表项、引用、代码、图、表、公式、参考文献 | 图注没有完整独立配对协议 |
-| 图片资源 | 本地安全路径复制，远程 URL 不下载 | 真实样本存在复制失败，统一写入 warning |
+| 图片资源 | 本地安全路径复制，远程 URL 不下载；支持带空格的相对文件名 | 远程、`data:` 和越界路径仍只记录 warning |
 | MathML | 生成 `equation` 单元并保留文本 | 尚未提取完整 LaTeX annotation 字段 |
 | 表格 | 生成 `table` 单元并保留 DOM 文本 | 尚未输出 rowspan/colspan 结构化矩阵 |
 | 读取 | 按 `units.jsonl` 顺序读取，可预算截断 | `--out` 尚未用于读取命令 |
@@ -142,7 +142,7 @@ python -m htmldoc.cli rebuild <paper_id>
 python -m htmldoc.cli verify "notes\<paper_id>"
 ```
 
-当前仓库实测结果：`pytest -q` 为 `4 passed`，真实 HTML 样本 ingest、doctor 和 rebuild 成功。
+当前仓库实测结果：`pytest -q` 为 `4 passed`，真实 HTML 样本 ingest、doctor 和 rebuild 成功；15 个本地资源复制成功，图片单元资源关联成功。
 
 ## 七、未完成项
 

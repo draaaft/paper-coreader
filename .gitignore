@@ -19,5 +19,8 @@ tests/
 #venv
 .venv/
 
+#env
+.env
+
 #notes
 notes/

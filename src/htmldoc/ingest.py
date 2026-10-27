@@ -41,6 +41,7 @@ def ingest(html_path: Path, out_root: Path, force: bool = False, params: Params 
             unit["flags"].extend(root_flags)
         assets, remote, asset_warnings, _ = collect_assets(content_root, html_path.parent, staging / "assets")
         warnings.extend(asset_warnings)
+        _link_assets(units, assets)
         manifest = {"schema_version": "manifest.v1", "contract_version": "html-artifact.v1", "paper_id": paper_id, "source": {"file_name": html_path.name, "path": "source.html", "media_type": "text/html", "sha256": info["sha256"], "byte_size": info["byte_size"], "detected_encoding": info["encoding"], "decode_replacements": info["replacements"]}, "coord_system": "dom_anchor", "profile": {"content_root": content_root.tag, "language": None, "has_mathml": any(u["kind"] == "equation" for u in units), "has_local_assets": any(a["status"] == "copied" for a in assets), "has_remote_assets": remote > 0, "risk_flags": sorted(set(warnings))}, "counts": {"units": len(units), "paragraphs": sum(u["kind"] == "paragraph" for u in units), "figures": sum(u["kind"] == "figure" for u in units), "tables": sum(u["kind"] == "table" for u in units), "equations": sum(u["kind"] == "equation" for u in units), "sections": sum(u["kind"] == "heading" for u in units), "references": sum(u["kind"] == "reference_entry" for u in units), "assets": len(assets)}, "agent_ready": "degraded", "capabilities": {"dom_anchor": True, "local_asset_copy": True, "mathml": True, "latex": False, "table_structure": True, "browser_render": False, "remote_fetch": False}, "entrypoints": {"readable": "paper.md", "outline": "outline.json", "units": "units.jsonl", "quality": "quality.json"}, "tool_versions": {"pipeline": params.tool_version, "parser": "html.parser", "python": f"{os.sys.version_info.major}.{os.sys.version_info.minor}"}, "config_hash": params.hash(), "ingested_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), "parse_success": True}
         quality = assess(manifest, units, confidence, filtered, assets, warnings)
         manifest["agent_ready"] = quality["agent_ready"]
@@ -53,3 +54,17 @@ def ingest(html_path: Path, out_root: Path, force: bool = False, params: Params 
         failed.parent.mkdir(parents=True, exist_ok=True)
         if staging.exists(): staging.replace(failed)
         raise
+
+
+def _link_assets(units: list[dict], assets: list[dict]) -> None:
+    """Links resources below a figure or table to its semantic unit."""
+    for unit in units:
+        unit_path = unit.get("anchor", {}).get("dom_path")
+        resource_ids = []
+        for asset in assets:
+            asset_path = asset.get("source_dom_path")
+            if asset_path == unit_path or (asset_path and asset_path.startswith(unit_path + "/")):
+                resource_ids.append(asset["resource_id"])
+        if resource_ids:
+            unit["resource_ids"] = resource_ids
+            unit["asset"] = next((asset["path"] for asset in assets if asset["resource_id"] == resource_ids[0] and asset.get("path")), None)
