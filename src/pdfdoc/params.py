@@ -13,8 +13,8 @@ class Params:
     line_y_overlap_min: float = 0.5
     word_space_em: float = 0.3
     column_hist_bins: int = 64
-    column_gutter_min_bins: int = 3
-    column_gutter_min_width_ratio: float = 0.04
+    column_gutter_min_bins: int = 1
+    column_gutter_min_width_ratio: float = 0.015
     column_gutter_occupancy_max: float = 0.05
     cross_column_width_ratio: float = 0.8
     header_footer_band: float = 0.08

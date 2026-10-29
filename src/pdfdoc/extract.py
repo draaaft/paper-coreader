@@ -40,6 +40,17 @@ def group_lines(spans: list[Span], overlap_min: float, word_space_em: float) -> 
     result = []
     for group in sorted(lines, key=lambda g: (g[0].bbox[1], g[0].bbox[0])):
         group.sort(key=lambda s: s.bbox[0])
+        segments = [[]]
+        for span in group:
+            if segments[-1] and span.bbox[0] - segments[-1][-1].bbox[2] > max(10.0, word_space_em * span.size):
+                segments.append([])
+            segments[-1].append(span)
+        for group in segments:
+            result.append(_make_line(group, word_space_em))
+    return result
+
+
+def _make_line(group: list[Span], word_space_em: float) -> Line:
         text = ""
         for index, span in enumerate(group):
             if index and span.bbox[0] - group[index - 1].bbox[2] > word_space_em * span.size:
@@ -47,5 +58,4 @@ def group_lines(spans: list[Span], overlap_min: float, word_space_em: float) -> 
             text += span.text
         bbox = [min(s.bbox[0] for s in group), min(s.bbox[1] for s in group), max(s.bbox[2] for s in group), max(s.bbox[3] for s in group)]
         fonts = [s.font or "" for s in group]
-        result.append(Line(group[0].page, text, [round(v, 2) for v in bbox], round(sum(s.size for s in group) / len(group), 2), group, any("bold" in f.lower() for f in fonts), any("italic" in f.lower() for f in fonts)))
-    return result
+        return Line(group[0].page, text, [round(v, 2) for v in bbox], round(sum(s.size for s in group) / len(group), 2), group, any("bold" in f.lower() for f in fonts), any("italic" in f.lower() for f in fonts))

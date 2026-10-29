@@ -9,7 +9,8 @@ def classify_lines(lines_by_page: list[list[Line]], page_sizes: list[tuple[float
     typical = median(body_sizes) if body_sizes else 10.0
     for page_lines, (width, height) in zip(lines_by_page, page_sizes):
         bins = [0] * params.column_hist_bins
-        for line in page_lines:
+        column_lines = [line for line in page_lines if line.bbox[2] - line.bbox[0] < width * params.cross_column_width_ratio]
+        for line in column_lines:
             start = max(0, min(params.column_hist_bins - 1, int(line.bbox[0] / width * params.column_hist_bins)))
             end = max(start, min(params.column_hist_bins - 1, int(line.bbox[2] / width * params.column_hist_bins)))
             for bucket in range(start, end + 1):
@@ -26,8 +27,25 @@ def classify_lines(lines_by_page: list[list[Line]], page_sizes: list[tuple[float
                         gutter = (run[0] / params.column_hist_bins * width, (run[-1] + 1) / params.column_hist_bins * width)
                         break
                 run = []
+        if gutter is None:
+            starts = sorted({round(line.bbox[0], 1) for line in column_lines})
+            gaps = [(right - left, left, right) for left, right in zip(starts, starts[1:])]
+            candidates = [item for item in gaps if item[0] >= width * 0.15 and width * 0.2 <= (item[1] + item[2]) / 2 <= width * 0.8]
+            if candidates:
+                _, left, right = max(candidates)
+                midpoint = (left + right) / 2
+                left_lines = [line for line in column_lines if line.bbox[0] < midpoint]
+                right_lines = [line for line in column_lines if line.bbox[0] >= midpoint]
+                left_edge = max(line.bbox[2] for line in left_lines)
+                right_edge = min(line.bbox[0] for line in right_lines)
+                left_count = len(left_lines)
+                right_count = len(right_lines)
+                if left_count >= 2 and right_count >= 2:
+                    gutter = (left_edge, right_edge)
         for line in page_lines:
-            if gutter is None:
+            if line.bbox[2] - line.bbox[0] >= width * params.cross_column_width_ratio:
+                line.column = -1
+            elif gutter is None:
                 line.column = 0
             elif line.bbox[0] < gutter[0] and line.bbox[2] <= gutter[0]:
                 line.column = 0
